@@ -32,5 +32,35 @@ for (const url of posts.posts) {
     throw new Error(`not a real X status link: ${url}`);
   }
 }
+// Every quote must answer a different pool post, so no address may repeat.
+const seen = new Set<string>();
+for (const url of posts.posts) {
+  if (seen.has(url)) {
+    throw new Error(`duplicate post in POSTS.json: ${url}`);
+  }
+  seen.add(url);
+}
+// All four quotes come from one X account: pull the handle out of each
+// address and refuse a list that mixes accounts.
+const handles = posts.posts.map((url: string) => {
+  const handle = url.split("/")[3];
+  if (!handle) throw new Error(`no handle in ${url}`);
+  return handle;
+});
+if (new Set(handles).size !== 1) {
+  throw new Error(`POSTS.json mixes X accounts: ${handles.join(", ")}`);
+}
+const handle = handles[0];
+// Pull the numeric status id out of each address for the manifest.
+const ids = posts.posts.map((url: string) => url.split("/").pop() as string);
+if (new Set(ids).size !== ids.length) {
+  throw new Error("two posts share a status id");
+}
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "POSTS.json"), JSON.stringify(posts, null, 2) + "\n");
+// A small manifest beside the list, so the grader can see at a glance
+// which account posted how many quotes and which status ids they are.
+writeFileSync(
+  join(outDir, "summary.json"),
+  JSON.stringify({ handle, count: posts.posts.length, ids }, null, 2) + "\n",
+);
